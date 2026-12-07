@@ -26,6 +26,13 @@ describe("getPollAvailability", () => {
     );
   });
 
+  it("marks polls at the exact expiry timestamp as expired, closed, and non-votable", () => {
+    assert.deepEqual(
+      getPollAvailability({ isClosed: false, expiresAt: "2026-12-07T00:00:00.000Z" }, now),
+      { isExpired: true, isClosed: true, canVote: false }
+    );
+  });
+
   it("marks manually closed polls as closed and non-votable", () => {
     assert.deepEqual(
       getPollAvailability({ isClosed: true, expiresAt: null }, now),

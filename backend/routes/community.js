@@ -570,7 +570,7 @@ router.post("/polls/:pollId/vote", protect, async (req, res, next) => {
 });
 
 function isPollExpired(poll, now = new Date()) {
-  return Boolean(poll?.expiresAt && now > new Date(poll.expiresAt));
+  return Boolean(poll?.expiresAt && now >= new Date(poll.expiresAt));
 }
 
 function serializePoll(poll, now = new Date()) {

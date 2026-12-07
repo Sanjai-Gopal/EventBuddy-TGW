@@ -226,4 +226,50 @@ describe("Community Poll Expiry State (GET & POST /vote)", () => {
     const noExpiryBody = await noExpiryVote.json();
     assert.strictEqual(noExpiryBody.poll.isClosed, false);
   });
+
+  test("treats exact expiry timestamp (now === expiresAt) as expired on GET and POST /vote", async () => {
+    const exactNow = new Date("2026-12-07T12:00:00.000Z");
+    const RealDate = Date;
+    global.Date = class extends RealDate {
+      constructor(...args) {
+        return args.length === 0 ? new RealDate(exactNow.getTime()) : new RealDate(...args);
+      }
+      static now() {
+        return exactNow.getTime();
+      }
+    };
+    try {
+      storedPolls = [
+        makePollDoc({
+          _id: "poll-exact-boundary",
+          community: "comm-1",
+          channel: "general",
+          question: "Exact boundary?",
+          options: [
+            { id: "opt-1", text: "Yes", votes: [] },
+            { id: "opt-2", text: "No", votes: [] },
+          ],
+          expiresAt: "2026-12-07T12:00:00.000Z",
+          isClosed: false,
+        }),
+      ];
+
+      const getRes = await fetch(`${baseUrl}/api/community/comm-1/channel/general/polls`, {
+        headers: authHeader(),
+      });
+      assert.strictEqual(getRes.status, 200);
+      const getBody = await getRes.json();
+      assert.strictEqual(getBody.polls[0].isExpired, true);
+      assert.strictEqual(getBody.polls[0].isClosed, true);
+
+      const voteRes = await fetch(`${baseUrl}/api/community/polls/poll-exact-boundary/vote`, {
+        method: "POST",
+        headers: { ...authHeader(), "Content-Type": "application/json" },
+        body: JSON.stringify({ optionId: "opt-1" }),
+      });
+      assert.strictEqual(voteRes.status, 400);
+    } finally {
+      global.Date = RealDate;
+    }
+  });
 });
