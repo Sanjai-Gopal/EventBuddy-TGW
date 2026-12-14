@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Clock, Play, Pause, Plus, RotateCcw, AlertTriangle, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { getRoundTimerMeta } from "../../utils/roundTimer";
 
 // Synthesize pleasant ambient chime without external audio files
 const playChime = (frequency = 880, duration = 0.5) => {
@@ -77,7 +78,10 @@ const DualLiveTimer = ({ event, activeRound, isOrganizer, socket }) => {
 
   // Round Level Countdown
   useEffect(() => {
-    if (!activeRound?.deadline) return;
+    if (!activeRound?.deadline) {
+      setRoundRemaining({ hours: 0, minutes: 0, seconds: 0, isEnded: false, totalSeconds: 0 });
+      return;
+    }
 
     const interval = setInterval(() => {
       if (isPaused) return;
@@ -232,45 +236,62 @@ const DualLiveTimer = ({ event, activeRound, isOrganizer, socket }) => {
         </div>
 
         {/* CLOCK 2: Active Round Countdown */}
-        <div className={`bg-slate-950/60 border p-5 rounded-2xl flex flex-col justify-between space-y-3 ${
-          roundRemaining.totalSeconds <= 300 && roundRemaining.totalSeconds > 0
-            ? "border-red-500/50 shadow-lg shadow-red-500/10 animate-pulse"
-            : "border-secondary/30"
-        }`}>
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-extrabold uppercase tracking-widest text-secondary flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3" /> Active Round Countdown
-            </span>
-            <span className="text-[10px] font-bold text-white px-2 py-0.5 rounded bg-secondary/20">
-              {activeRound?.title || "Round in Progress"}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-center gap-2 sm:gap-4 py-2">
-            <div className="flex flex-col items-center">
-              <div className="w-16 sm:w-20 h-16 sm:h-18 bg-slate-900 border border-secondary/30 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-black text-white font-mono shadow-inner">
-                {pad(roundRemaining.hours)}
+        {(() => {
+          const roundMeta = getRoundTimerMeta(activeRound);
+          return (
+            <div className={`bg-slate-950/60 border p-5 rounded-2xl flex flex-col justify-between space-y-3 ${
+              roundMeta.hasActiveRound && roundRemaining.totalSeconds <= 300 && roundRemaining.totalSeconds > 0
+                ? "border-red-500/50 shadow-lg shadow-red-500/10 animate-pulse"
+                : "border-secondary/30"
+            }`}>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-secondary flex items-center gap-1.5">
+                  <Sparkles className="h-3 w-3" /> Active Round Countdown
+                </span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                  roundMeta.hasActiveRound
+                    ? "text-white bg-secondary/20"
+                    : "text-slate-300 bg-slate-800/80"
+                }`}>
+                  {roundMeta.badgeText}
+                </span>
               </div>
-              <span className="text-[9px] uppercase font-bold text-slate-500 mt-1">Hours</span>
-            </div>
-            <span className="text-xl font-black text-secondary pb-4">:</span>
 
-            <div className="flex flex-col items-center">
-              <div className="w-16 sm:w-20 h-16 sm:h-18 bg-slate-900 border border-secondary/30 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-black text-white font-mono shadow-inner">
-                {pad(roundRemaining.minutes)}
-              </div>
-              <span className="text-[9px] uppercase font-bold text-slate-500 mt-1">Mins</span>
-            </div>
-            <span className="text-xl font-black text-secondary pb-4">:</span>
+              {roundMeta.hasActiveRound ? (
+                <div className="flex items-center justify-center gap-2 sm:gap-4 py-2">
+                  <div className="flex flex-col items-center">
+                    <div className="w-16 sm:w-20 h-16 sm:h-18 bg-slate-900 border border-secondary/30 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-black text-white font-mono shadow-inner">
+                      {pad(roundRemaining.hours)}
+                    </div>
+                    <span className="text-[9px] uppercase font-bold text-slate-500 mt-1">Hours</span>
+                  </div>
+                  <span className="text-xl font-black text-secondary pb-4">:</span>
 
-            <div className="flex flex-col items-center">
-              <div className="w-16 sm:w-20 h-16 sm:h-18 bg-slate-900 border border-secondary/30 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-black text-secondary font-mono shadow-inner">
-                {pad(roundRemaining.seconds)}
-              </div>
-              <span className="text-[9px] uppercase font-bold text-slate-500 mt-1">Secs</span>
+                  <div className="flex flex-col items-center">
+                    <div className="w-16 sm:w-20 h-16 sm:h-18 bg-slate-900 border border-secondary/30 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-black text-white font-mono shadow-inner">
+                      {pad(roundRemaining.minutes)}
+                    </div>
+                    <span className="text-[9px] uppercase font-bold text-slate-500 mt-1">Mins</span>
+                  </div>
+                  <span className="text-xl font-black text-secondary pb-4">:</span>
+
+                  <div className="flex flex-col items-center">
+                    <div className="w-16 sm:w-20 h-16 sm:h-18 bg-slate-900 border border-secondary/30 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-black text-secondary font-mono shadow-inner">
+                      {pad(roundRemaining.seconds)}
+                    </div>
+                    <span className="text-[9px] uppercase font-bold text-slate-500 mt-1">Secs</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center py-6 text-center">
+                  <p className="text-xs font-medium text-slate-400">
+                    {roundMeta.emptyMessage}
+                  </p>
+                </div>
+              )}
             </div>
-          </div>
-        </div>
+          );
+        })()}
 
       </div>
 

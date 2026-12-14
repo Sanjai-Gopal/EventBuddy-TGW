@@ -12,6 +12,7 @@ import AnnouncementsFeed from '../components/features/AnnouncementsFeed';
 import RoundManager from '../components/features/RoundManager';
 import JudgePanel from '../components/features/JudgePanel';
 import DualLiveTimer from '../components/live/DualLiveTimer';
+import { selectTimerRound } from '../utils/roundTimer';
 import LiveAnnouncementBanner from '../components/live/LiveAnnouncementBanner';
 import TeamMonitoringDrawer from '../components/live/TeamMonitoringDrawer';
 import CommunityChat from '../components/community/CommunityChat';
@@ -328,7 +329,7 @@ const EventDetail = () => {
         {/* Dual Synchronized Live Timer */}
         <DualLiveTimer
           event={event}
-          activeRound={rounds.find((r) => r.status === "active") || rounds[0]}
+          activeRound={selectTimerRound(rounds)}
           isOrganizer={isOrganizer}
           socket={socket}
         />
