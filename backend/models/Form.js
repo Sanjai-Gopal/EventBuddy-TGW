@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { hasValidChoiceOptions } = require("../utils/formFieldValidation");
 
 const formFieldSchema = new mongoose.Schema({
   label: {
@@ -14,6 +15,12 @@ const formFieldSchema = new mongoose.Schema({
   options: {
     type: [String],
     default: [],
+    validate: {
+      validator: function () {
+        return hasValidChoiceOptions(this);
+      },
+      message: "Required dropdown and radio fields must have at least one non-empty option",
+    },
   },
   required: {
     type: Boolean,

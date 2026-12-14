@@ -674,3 +674,145 @@ describe("Form Public & Response Routes (Offline Mocked)", () => {
     }]);
   });
 });
+
+describe("Required dropdown and radio option validation (#191)", () => {
+  const validEventId = new mongoose.Types.ObjectId();
+
+  test("model rejects required dropdown and radio fields with empty or blank options", () => {
+    for (const type of ["dropdown", "radio"]) {
+      const emptyForm = new Form({
+        event: validEventId,
+        title: "Invalid Choice Form",
+        fields: [{ label: "Role", type, options: [], required: true }],
+      });
+      const emptyErr = emptyForm.validateSync();
+      assert.ok(emptyErr);
+      assert.ok(emptyErr.errors["fields.0.options"]);
+
+      const blankForm = new Form({
+        event: validEventId,
+        title: "Blank Option Form",
+        fields: [{ label: "Role", type, options: ["   ", ""], required: true }],
+      });
+      const blankErr = blankForm.validateSync();
+      assert.ok(blankErr);
+      assert.ok(blankErr.errors["fields.0.options"]);
+    }
+  });
+
+  test("model allows optional dropdown/radio without options and required choices with valid options", () => {
+    const form = new Form({
+      event: validEventId,
+      title: "Valid Choice Form",
+      fields: [
+        { label: "Optional Size", type: "dropdown", options: [], required: false },
+        { label: "Required Track", type: "radio", options: ["AI", "Web"], required: true },
+      ],
+    });
+    assert.equal(form.validateSync(), undefined);
+  });
+
+  test("POST /api/forms/event/:eventId rejects required dropdown/radio with empty or blank options", async () => {
+    const orgId = new mongoose.Types.ObjectId();
+    const origUserFindById = User.findById;
+    const origEventFindById = Event.findById;
+    const origFormCreate = Form.create;
+
+    User.findById = () => makeQuery({ _id: orgId, role: "organizer", isVerified: true });
+    Event.findById = async () => ({ _id: validEventId, organizer: orgId });
+    let createCalled = false;
+    Form.create = async () => {
+      createCalled = true;
+      return {};
+    };
+
+    try {
+      const token = jwt.sign({ id: orgId.toString() }, process.env.JWT_SECRET || "secret");
+      const res = await new Promise((resolve) => {
+        const req = {
+          method: "POST",
+          url: `/event/${validEventId.toString()}`,
+          originalUrl: `/api/forms/event/${validEventId.toString()}`,
+          body: {
+            title: "Broken Form",
+            fields: [{ label: "T-Shirt Size", type: "dropdown", options: ["   "], required: true }],
+            isPublished: true,
+          },
+          headers: { authorization: `Bearer ${token}` },
+        };
+        const resObj = {
+          statusCode: 200,
+          _headers: {},
+          setHeader(k, v) { this._headers[k.toLowerCase()] = v; },
+          status(code) { this.statusCode = code; return this; },
+          json(data) { resolve({ status: this.statusCode, data }); },
+          send(data) { resolve({ status: this.statusCode, data }); },
+        };
+        formsRouter.handle(req, resObj, (err) => {
+          if (err) errorHandler(err, req, resObj, () => {});
+          else resolve({ status: 404, data: { success: false } });
+        });
+      });
+
+      assert.equal(res.status, 400);
+      assert.equal(createCalled, false);
+      assert.match(res.data.message, /T-Shirt Size.*dropdown.*at least one non-empty option/i);
+    } finally {
+      User.findById = origUserFindById;
+      Event.findById = origEventFindById;
+      Form.create = origFormCreate;
+    }
+  });
+
+  test("POST /api/forms/event/:eventId accepts required dropdown/radio with valid non-empty options", async () => {
+    const orgId = new mongoose.Types.ObjectId();
+    const origUserFindById = User.findById;
+    const origEventFindById = Event.findById;
+    const origFormCreate = Form.create;
+
+    User.findById = () => makeQuery({ _id: orgId, role: "organizer", isVerified: true });
+    Event.findById = async () => ({ _id: validEventId, organizer: orgId });
+    let createdPayload = null;
+    Form.create = async (payload) => {
+      createdPayload = payload;
+      return { _id: "form123", ...payload };
+    };
+
+    try {
+      const token = jwt.sign({ id: orgId.toString() }, process.env.JWT_SECRET || "secret");
+      const res = await new Promise((resolve) => {
+        const req = {
+          method: "POST",
+          url: `/event/${validEventId.toString()}`,
+          originalUrl: `/api/forms/event/${validEventId.toString()}`,
+          body: {
+            title: "Valid Form",
+            fields: [{ label: "T-Shirt Size", type: "dropdown", options: ["S", "M"], required: true }],
+            isPublished: true,
+          },
+          headers: { authorization: `Bearer ${token}` },
+        };
+        const resObj = {
+          statusCode: 200,
+          _headers: {},
+          setHeader(k, v) { this._headers[k.toLowerCase()] = v; },
+          status(code) { this.statusCode = code; return this; },
+          json(data) { resolve({ status: this.statusCode, data }); },
+          send(data) { resolve({ status: this.statusCode, data }); },
+        };
+        formsRouter.handle(req, resObj, (err) => {
+          if (err) errorHandler(err, req, resObj, () => {});
+          else resolve({ status: 404, data: { success: false } });
+        });
+      });
+
+      assert.equal(res.status, 201);
+      assert.equal(res.data.success, true);
+      assert.equal(createdPayload.fields[0].options.length, 2);
+    } finally {
+      User.findById = origUserFindById;
+      Event.findById = origEventFindById;
+      Form.create = origFormCreate;
+    }
+  });
+});

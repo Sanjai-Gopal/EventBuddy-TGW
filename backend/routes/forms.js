@@ -10,6 +10,7 @@ const { z } = require("zod");
 const { AI_MAX_TOKENS } = require("../utils/aiConfig");
 const emailService = require("../utils/emailService");
 const { validateFormAnswers } = require("../utils/formResponseValidation");
+const { validateFormFields } = require("../utils/formFieldValidation");
 // Zod schema for generating a form
 const generateFormSchema = z.object({
   formType: z.enum(["registration", "mentor", "feedback", "custom"]),
@@ -113,6 +114,11 @@ router.post("/event/:eventId", protect, authorize("organizer", "admin"), async (
 
     if (!title || !fields || !Array.isArray(fields) || fields.length === 0) {
       return next(new AppError("Form title and fields are required.", 400));
+    }
+
+    const fieldValidation = validateFormFields(fields);
+    if (!fieldValidation.valid) {
+      return next(new AppError(fieldValidation.error, 400));
     }
 
     const form = await Form.create({

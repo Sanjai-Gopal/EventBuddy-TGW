@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import api from "../services/api";
 import { toast } from "react-hot-toast";
+import { validateFormFieldsForSave } from "../utils/formBuilderValidation";
 import {
   Sparkles, Plus, Trash2, Globe, FileSpreadsheet, Eye, Save, X, ArrowLeft,
   Settings, CheckCircle, ChevronDown, ChevronRight, Clipboard, HelpCircle
@@ -25,6 +26,7 @@ const FormGenerator = () => {
   const [formTitle, setFormTitle] = useState("");
   const [formDesc, setFormDesc] = useState("");
   const [fields, setFields] = useState([]);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [isPublished, setIsPublished] = useState(true);
 
   // Selected Form Responses Table
@@ -91,12 +93,20 @@ const FormGenerator = () => {
 
   const handleRemoveField = (idx) => {
     setFields(fields.filter((_, i) => i !== idx));
+    setFieldErrors({});
   };
 
   const handleFieldChange = (idx, key, value) => {
     const updated = [...fields];
     updated[idx][key] = value;
     setFields(updated);
+    if (fieldErrors[idx]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[idx];
+        return next;
+      });
+    }
   };
 
   const handleAddOption = (fieldIdx, optVal) => {
@@ -104,6 +114,13 @@ const FormGenerator = () => {
     const updated = [...fields];
     updated[fieldIdx].options.push(optVal.trim());
     setFields(updated);
+    if (fieldErrors[fieldIdx]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[fieldIdx];
+        return next;
+      });
+    }
   };
 
   const handleRemoveOption = (fieldIdx, optIdx) => {
@@ -117,10 +134,13 @@ const FormGenerator = () => {
       toast.error("Form title is required.");
       return;
     }
-    if (fields.length === 0) {
-      toast.error("Form must have at least one field.");
+    const validation = validateFormFieldsForSave(fields);
+    if (!validation.valid) {
+      setFieldErrors(validation.fieldErrorsByIndex);
+      toast.error(validation.summaryError || "Please fix form field validation errors.");
       return;
     }
+    setFieldErrors({});
 
     try {
       setSaving(true);
@@ -139,10 +159,11 @@ const FormGenerator = () => {
         setFormTitle("");
         setFormDesc("");
         setFields([]);
+        setFieldErrors({});
         fetchForms();
       }
     } catch (err) {
-      toast.error("Failed to save and publish form.");
+      toast.error(err.response?.data?.message || "Failed to save and publish form.");
     } finally {
       setSaving(false);
     }
@@ -468,6 +489,11 @@ const FormGenerator = () => {
                                 </span>
                               ))}
                             </div>
+                            {fieldErrors[fieldIdx] && (
+                              <p role="alert" className="text-[11px] font-medium text-red-400 pt-1">
+                                {fieldErrors[fieldIdx]}
+                              </p>
+                            )}
                           </div>
                         )}
 
